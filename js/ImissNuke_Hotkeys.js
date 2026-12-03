@@ -104,7 +104,8 @@
 		canvasTone: 'off',             // 'off' (the ComfyUI theme) | 'graphite' | 'slate' | 'plum'
 		canvasLevel: 35,               // 0..100, how light the tone is (35 ≈ ComfyUI's own dark)
 		canvasGrid: true,              // false: no grid, a plain canvas (any tone, Off too)
-		titleLook: 'off',              // node names: 'off' | 'bold' | 'big' | 'plate' (amber, above, the file under it) | 'file' (the file alone)
+		// v2.14.0 — Jorge: "por default en plate y only de last name … en todos lados"
+		titleLook: 'plate',            // node names: 'off' | 'bold' | 'big' | 'plate' (amber, above, the file under it) | 'file' (the file alone)
 		titleNodes: 'io',              // which nodes take it: 'io' (Load / Save, OCIO, VHS) | 'all'
 		titleFullPath: false,          // the plate's file: false = its last name (HODT_) | true = the whole path
 		// v2.10.0 — Jorge: "tab search comfyui por default"
@@ -164,6 +165,18 @@
 				if (saved && typeof saved === 'object' && saved.tabSearch === 'imissnuke') {
 					saved.tabSearch = 'comfyui';
 					migrated = true;
+				}
+			}
+		} catch (e) {}
+		/* ⚑ v2.14.0 — Titles en Plate y sólo el último nombre, por default y en
+		   todos lados: un 'off' o un path completo guardados antes de 2.14.0 son
+		   el default de antes. Pasan una vez; lo que escojas después se queda. */
+		try {
+			if (!localStorage.getItem('imissnuke-titles-2140')) {
+				localStorage.setItem('imissnuke-titles-2140', '1');
+				if (saved && typeof saved === 'object') {
+					if (saved.titleLook === 'off') { saved.titleLook = 'plate'; migrated = true; }
+					if (saved.titleFullPath === true) { saved.titleFullPath = false; migrated = true; }
 				}
 			}
 		} catch (e) {}
@@ -8311,7 +8324,7 @@ li[role="option"] > .in-cs-star{position:absolute;right:8px;top:50%;margin:-13px
 		// the input / output nodes. More from the console or another extension:
 		//   window.__imissNukeTitleIO = ['MyLoader', /^MyPack_Save/]
 		io: [/^(Load|Save)[A-Z0-9]/, /^OCIO(Read|Write)$/, /^VHS_(Load|VideoCombine)/],
-		look() { return config.masterEnabled === false ? 'off' : (config.titleLook || 'off'); },
+		look() { return config.masterEnabled === false ? 'off' : (config.titleLook || 'plate'); },
 		isIO(n) {
 			const t = String((n && (n.comfyClass || n.type)) || '');
 			const m = (p) => (p instanceof RegExp ? p.test(t) : p === t);

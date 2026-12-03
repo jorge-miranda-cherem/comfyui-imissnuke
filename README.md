@@ -115,7 +115,7 @@ them to ImissNuke as `window.__imissNukeGifs = { <key>: address }`. `python tool
 
 **D Key** Bypass or Mute · **Nuke Pipes** straight wires with 45° bends · **Wire Color** type colors or all black ·
 **Node Color** a colored header over a dark body, or the whole node (switching moves the colored nodes of the open graph too) ·
-**Titles** node names in Bold, Big, or on an amber Plate above the node with its file name under it (the `filename_prefix`
+**Titles** node names in Bold, Big, or on an amber Plate above the node with its file name under it (Plate is the default; the `filename_prefix`
 of a Save, the image of a Load Image, OCIO Read's `source`), or File: the file name alone, in place of the node name. The file shows only its last name (`HODT_`, not `HODT/070/HODT_`)
 unless the whole-path icon is on (then OCIO Write's `output_folder` comes first, and a long path keeps its last 60 characters).
 For every node or only the Load / Save ones
