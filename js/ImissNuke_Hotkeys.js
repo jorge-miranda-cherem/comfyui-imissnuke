@@ -108,6 +108,7 @@
 		titleLook: 'plate',            // node names: 'off' | 'bold' | 'big' | 'plate' (amber, above, the file under it) | 'file' (the file alone)
 		titleNodes: 'io',              // which nodes take it: 'io' (Load / Save, OCIO, VHS) | 'all'
 		titleFullPath: false,          // the plate's file: false = its last name (HODT_) | true = the whole path
+		titleShort: false,             // v2.15.0: true = the last name from after 'precomp', with no extension or frame
 		// v2.10.0 — Jorge: "tab search comfyui por default"
 		tabSearch: 'comfyui',          // what Tab opens: 'comfyui' (its search, with the ★) | 'imissnuke' (ImissNukeTabMenu)
 		blockDblClickSearch: false,    // true = a double-click on empty canvas (or a group's body) opens nothing
@@ -7872,6 +7873,7 @@ li[role="option"] > .in-cs-star{position:absolute;right:8px;top:50%;margin:-13px
 		title: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
 		pathLast: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
 		pathFull: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 13h10"/>',
+		pathShort: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.8 14.8 20 20"/>',
 		nodesIO: '<rect x="8" y="6" width="8" height="12" rx="1.5"/><path d="M2 12h6M5 9l3 3-3 3M16 12h6M19 9l3 3-3 3"/>',
 		nodesAll: '<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="4" width="7" height="6" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/>',
 		dblClickOff: '<path d="M9 9l5 12 1.8-5.2L21 14Z"/><path d="M7.2 2.2L8 5.1M5.1 8l-2.9-.8"/><line x1="2" y1="2" x2="22" y2="22"/>',
@@ -8380,8 +8382,31 @@ li[role="option"] > .in-cs-star{position:absolute;right:8px;top:50%;margin:-13px
 			return '';
 		},
 		capLen: 60,
+		/* ⚑ v2.15.0 — Jorge: "una opcion para que pueda ver solo el nombre
+		   despues del precomp ? y no la extension por que ya con muchos se
+		   confunde". BAN_CFS099_1330_precomp_Crop_A_LOG_v001.%04d.exr →
+		   Crop_A_LOG_v001. The cut is after a whole word between _ . or -
+		   (precomp; add more with window.__imissNukeTitleCut = ['comp']); a
+		   name without one keeps its start. The extension goes (not a .v001),
+		   then the frame: .%04d .#### _#### .@@@@ .$F4 .1001 */
+		cutWords: ['precomp'],
+		short(name) {
+			let s = String(name || '');
+			s = s.replace(/\.(?!v\d+$)[A-Za-z][A-Za-z0-9]{1,4}$/i, '');
+			s = s.replace(/[._]?(%0?\d*d|#+|@+|\$F\d*)$/i, '').replace(/\.\d+$/, '');
+			const more = Array.isArray(window.__imissNukeTitleCut) ? window.__imissNukeTitleCut : [];
+			let cut = -1;
+			for (const w of this.cutWords.concat(more)) {
+				const word = String(w || '').trim();
+				if (!word) continue;
+				const m = new RegExp('(?:^|[_.\\-])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[_.\\-]', 'i').exec(s);
+				if (m && (cut < 0 || m.index + m[0].length < cut)) cut = m.index + m[0].length;
+			}
+			const rest = cut > 0 ? s.slice(cut) : s;
+			return rest || s || String(name || '');
+		},
 		path(n, file) {
-			if (config.titleFullPath !== true) return this.last(file);
+			if (config.titleFullPath !== true) return config.titleShort === true ? this.short(this.last(file)) : this.last(file);
 			const d = this.dirOf(n);
 			const p = d ? d.replace(/[\\/]+$/, '') + '/' + file : file;
 			return p.length > this.capLen ? '…' + p.slice(-(this.capLen - 1)) : p;
@@ -9127,14 +9152,18 @@ li[role="option"] > .in-cs-star{position:absolute;right:8px;top:50%;margin:-13px
 				if (r.key === 'titleLook') {
 					// v2.12.0 — beside Titles: every node, or only the Load / Save ones
 					const io = config.titleNodes !== 'all';
+					const pst = config.titleFullPath === true ? 'full' : config.titleShort === true ? 'short' : 'last';
 					return `<div class="in-btns">${cyc}`
 						+ `<button type="button" class="in-b in-sq" data-in-tscope aria-pressed="${io}" aria-label="Which nodes"`
 						+ ` data-in-tip="${io ? 'Only Load / Save nodes (OCIO, VHS too). Click for every node' : 'Every node. Click for only the Load / Save nodes'}">`
 						+ `${inIco(io ? 'nodesIO' : 'nodesAll', 13)}</button>`
-						// v2.13.0 — the file: its last name (the default) or the whole path
-						+ `<button type="button" class="in-b in-sq" data-in-tpath aria-pressed="${config.titleFullPath === true}" aria-label="Whole path"`
-						+ ` data-in-tip="${config.titleFullPath === true ? 'The whole path. Click for only its last name' : 'Only the last name of the path (HODT_). Click for the whole path'}">`
-						+ `${inIco(config.titleFullPath === true ? 'pathFull' : 'pathLast', 13)}</button></div>`;
+						// v2.13.0 — the file: its last name (the default) or the whole path;
+						// v2.15.0 — between them, the short name (after precomp, no extension)
+						+ `<button type="button" class="in-b in-sq" data-in-tpath aria-pressed="${pst !== 'last'}" aria-label="File name"`
+						+ ` data-in-tip="${pst === 'full' ? 'The whole path. Click for only its last name'
+							: pst === 'short' ? 'After precomp, no extension (Crop_A_LOG_v001). Click: whole path'
+							: 'Only the last name of the path (HODT_). Click: after precomp'}">`
+						+ `${inIco(pst === 'full' ? 'pathFull' : pst === 'short' ? 'pathShort' : 'pathLast', 13)}</button></div>`;
 				}
 				if (r.key !== 'tabSearch') return cyc;
 				// v2.11.0 — beside Tab Search: does a double-click open the search
@@ -9294,7 +9323,13 @@ li[role="option"] > .in-cs-star{position:absolute;right:8px;top:50%;margin:-13px
 				};
 			});
 			const tp = $('[data-in-tpath]');
-			if (tp) tp.onclick = () => { config.titleFullPath = config.titleFullPath !== true; ImissNukeUI.changed('titleFullPath'); };
+			// last name → short name → whole path → last name
+			if (tp) tp.onclick = () => {
+				const st = config.titleFullPath === true ? 'full' : config.titleShort === true ? 'short' : 'last';
+				config.titleShort = st === 'last';
+				config.titleFullPath = st === 'short';
+				ImissNukeUI.changed(st === 'short' ? 'titleFullPath' : 'titleShort');
+			};
 			const ts = $('[data-in-tscope]');
 			if (ts) ts.onclick = () => { config.titleNodes = config.titleNodes === 'all' ? 'io' : 'all'; ImissNukeUI.changed('titleNodes'); };
 			const db = $('[data-in-dbl]');
